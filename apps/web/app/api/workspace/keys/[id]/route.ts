@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
-import { eq, and } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { workspaceApiKeys } from "@pdfkit/db";
+import { workspaceApiKeys, eq, and } from "@pdfkit/db";
 import { getWorkspaceFromSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";

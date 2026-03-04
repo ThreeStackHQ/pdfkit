@@ -8,7 +8,9 @@ import {
   jsonb,
   pgEnum,
   uniqueIndex,
+  primaryKey,
 } from "drizzle-orm/pg-core";
+import { relations } from "drizzle-orm";
 
 // ── Enums ──────────────────────────────────────────────────
 
@@ -70,6 +72,54 @@ export const users = pgTable(
       .defaultNow(),
   },
   (table) => [uniqueIndex("users_email_idx").on(table.email)],
+);
+
+// ── NextAuth: Accounts ────────────────────────────────────
+
+export const accounts = pgTable(
+  "accounts",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    type: varchar("type", { length: 255 }).notNull(),
+    provider: varchar("provider", { length: 255 }).notNull(),
+    providerAccountId: varchar("provider_account_id", { length: 255 }).notNull(),
+    refreshToken: text("refresh_token"),
+    accessToken: text("access_token"),
+    expiresAt: integer("expires_at"),
+    tokenType: varchar("token_type", { length: 255 }),
+    scope: varchar("scope", { length: 255 }),
+    idToken: text("id_token"),
+    sessionState: varchar("session_state", { length: 255 }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.provider, table.providerAccountId] }),
+  ],
+);
+
+// ── NextAuth: Sessions ────────────────────────────────────
+
+export const sessions = pgTable("sessions", {
+  sessionToken: varchar("session_token", { length: 255 }).primaryKey(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  expires: timestamp("expires", { withTimezone: true }).notNull(),
+});
+
+// ── NextAuth: Verification Tokens ─────────────────────────
+
+export const verificationTokens = pgTable(
+  "verification_tokens",
+  {
+    identifier: varchar("identifier", { length: 255 }).notNull(),
+    token: varchar("token", { length: 255 }).notNull(),
+    expires: timestamp("expires", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.identifier, table.token] }),
+  ],
 );
 
 // ── Workspace Members ──────────────────────────────────────
@@ -176,3 +226,74 @@ export const subscriptions = pgTable(
     uniqueIndex("subscriptions_workspace_id_idx").on(table.workspaceId),
   ],
 );
+
+// ── Relations ──────────────────────────────────────────────
+
+export const workspacesRelations = relations(workspaces, ({ many, one }) => ({
+  members: many(workspaceMembers),
+  apiKeys: many(workspaceApiKeys),
+  templates: many(templates),
+  pdfRenders: many(pdfRenders),
+  subscription: one(subscriptions, {
+    fields: [workspaces.id],
+    references: [subscriptions.workspaceId],
+  }),
+}));
+
+export const usersRelations = relations(users, ({ many }) => ({
+  memberships: many(workspaceMembers),
+  accounts: many(accounts),
+  sessions: many(sessions),
+}));
+
+export const accountsRelations = relations(accounts, ({ one }) => ({
+  user: one(users, { fields: [accounts.userId], references: [users.id] }),
+}));
+
+export const sessionsRelations = relations(sessions, ({ one }) => ({
+  user: one(users, { fields: [sessions.userId], references: [users.id] }),
+}));
+
+export const workspaceMembersRelations = relations(workspaceMembers, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [workspaceMembers.workspaceId],
+    references: [workspaces.id],
+  }),
+  user: one(users, {
+    fields: [workspaceMembers.userId],
+    references: [users.id],
+  }),
+}));
+
+export const workspaceApiKeysRelations = relations(workspaceApiKeys, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [workspaceApiKeys.workspaceId],
+    references: [workspaces.id],
+  }),
+}));
+
+export const templatesRelations = relations(templates, ({ one, many }) => ({
+  workspace: one(workspaces, {
+    fields: [templates.workspaceId],
+    references: [workspaces.id],
+  }),
+  pdfRenders: many(pdfRenders),
+}));
+
+export const pdfRendersRelations = relations(pdfRenders, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [pdfRenders.workspaceId],
+    references: [workspaces.id],
+  }),
+  template: one(templates, {
+    fields: [pdfRenders.templateId],
+    references: [templates.id],
+  }),
+}));
+
+export const subscriptionsRelations = relations(subscriptions, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [subscriptions.workspaceId],
+    references: [workspaces.id],
+  }),
+}));

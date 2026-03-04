@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
 import { randomBytes, createHash } from "crypto";
-import { eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { workspaceApiKeys } from "@pdfkit/db";
+import { workspaceApiKeys, workspaces, eq, isNull } from "@pdfkit/db";
 import { getWorkspaceFromSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";

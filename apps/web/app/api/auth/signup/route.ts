@@ -3,7 +3,7 @@ import { hash } from "bcryptjs";
 import { randomBytes } from "crypto";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { users, workspaces, workspaceMembers } from "@pdfkit/db";
+import { users, workspaces, workspaceMembers, eq } from "@pdfkit/db";
 
 const signupSchema = z.object({
   email: z.string().email().max(255),
@@ -35,7 +35,6 @@ export async function POST(request: Request): Promise<NextResponse> {
     const { email, password, name, workspaceName } = parsed.data;
 
     // Check if email already exists
-    const { eq } = await import("drizzle-orm");
     const [existing] = await db
       .select({ id: users.id })
       .from(users)

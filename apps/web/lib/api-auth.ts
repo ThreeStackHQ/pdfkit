@@ -1,6 +1,5 @@
 import { createHash, timingSafeEqual } from "crypto";
-import { eq, and, isNull } from "drizzle-orm";
-import { workspaceApiKeys, workspaces } from "@pdfkit/db";
+import { workspaceApiKeys, workspaces, eq, and, isNull } from "@pdfkit/db";
 import { db } from "./db";
 
 export async function authenticateApiKey(request: Request) {

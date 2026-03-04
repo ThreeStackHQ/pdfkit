@@ -1,11 +1,10 @@
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { compare } from "bcryptjs";
-import { eq } from "drizzle-orm";
-import { users, workspaceMembers, workspaces } from "@pdfkit/db";
+import { users, workspaceMembers, workspaces, eq } from "@pdfkit/db";
 import { db } from "./db";
 
-export const { handlers, signIn, signOut, auth } = NextAuth({
+const nextAuth = NextAuth({
   providers: [
     Credentials({
       credentials: {
@@ -63,6 +62,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     },
   },
 });
+
+export const handlers = nextAuth.handlers;
+export const auth = nextAuth.auth;
 
 export async function getWorkspaceFromSession() {
   const session = await auth();

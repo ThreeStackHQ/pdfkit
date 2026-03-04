@@ -1,8 +1,19 @@
-import { createDb } from "@pdfkit/db";
+import { createDb, type Database } from "@pdfkit/db";
 
-const DATABASE_URL = process.env.DATABASE_URL;
-if (!DATABASE_URL) {
-  throw new Error("DATABASE_URL is not set");
+let _db: Database | undefined;
+
+export function getDb(): Database {
+  if (!_db) {
+    const url = process.env.DATABASE_URL;
+    if (!url) throw new Error("DATABASE_URL is not set");
+    _db = createDb(url);
+  }
+  return _db;
 }
 
-export const db = createDb(DATABASE_URL);
+// Convenience getter for existing imports
+export const db = new Proxy({} as Database, {
+  get(_target, prop) {
+    return (getDb() as unknown as Record<string | symbol, unknown>)[prop];
+  },
+});
