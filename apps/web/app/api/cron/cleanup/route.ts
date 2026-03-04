@@ -2,14 +2,13 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { pdfRenders, workspaces, lt, sql, eq, isNotNull } from "@pdfkit/db";
 import { deleteR2Object } from "@/lib/r2";
-import { env } from "@/lib/env";
+import { verifyCronSecret } from "@/lib/cron-auth";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request): Promise<NextResponse> {
   try {
-    const secret = request.headers.get("x-cron-secret");
-    if (secret !== env().CRON_SECRET) {
+    if (!verifyCronSecret(request)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 

@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "crypto";
-import { workspaceApiKeys, workspaces, eq, and, isNull } from "@pdfkit/db";
+import { workspaceApiKeys, workspaces, eq, isNull } from "@pdfkit/db";
 import { db } from "./db";
 
 export async function authenticateApiKey(request: Request) {
@@ -10,20 +10,6 @@ export async function authenticateApiKey(request: Request) {
 
   const plainKey = authHeader.slice(7);
   const keyHash = createHash("sha256").update(plainKey).digest("hex");
-
-  const [apiKey] = await db
-    .select({
-      id: workspaceApiKeys.id,
-      workspaceId: workspaceApiKeys.workspaceId,
-      revokedAt: workspaceApiKeys.revokedAt,
-    })
-    .from(workspaceApiKeys)
-    .where(
-      and(
-        isNull(workspaceApiKeys.revokedAt),
-      ),
-    )
-    .limit(100);
 
   // Find matching key using timingSafeEqual
   const allKeys = await db

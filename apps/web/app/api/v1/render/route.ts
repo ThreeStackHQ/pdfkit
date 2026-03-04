@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 const renderSchema = z.object({
   html: z.string().min(1).max(5_000_000),
-  webhookUrl: z.string().url().max(500).optional(),
+  webhookUrl: z.string().url().max(500).startsWith("https://").optional(),
 });
 
 export async function POST(request: Request): Promise<NextResponse> {

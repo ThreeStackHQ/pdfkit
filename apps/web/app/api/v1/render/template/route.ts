@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 const templateRenderSchema = z.object({
   templateId: z.string().uuid(),
   variables: z.record(z.string(), z.unknown()).optional(),
-  webhookUrl: z.string().url().max(500).optional(),
+  webhookUrl: z.string().url().max(500).startsWith("https://").optional(),
 });
 
 export async function POST(request: Request): Promise<NextResponse> {

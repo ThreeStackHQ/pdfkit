@@ -70,6 +70,47 @@ async function deliverWebhook(
     .where(eq(pdfRenders.id, renderId));
 }
 
+/**
+ * Validate webhook URLs to prevent SSRF attacks.
+ * Blocks private/internal IP ranges and non-HTTPS URLs.
+ */
+function isAllowedWebhookUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:") return false;
+
+    const hostname = parsed.hostname;
+
+    // Block obvious internal hostnames
+    if (
+      hostname === "localhost" ||
+      hostname === "127.0.0.1" ||
+      hostname === "0.0.0.0" ||
+      hostname === "[::1]" ||
+      hostname.endsWith(".local") ||
+      hostname.endsWith(".internal")
+    ) {
+      return false;
+    }
+
+    // Block private IP ranges (10.x, 172.16-31.x, 192.168.x, 169.254.x)
+    const ipv4Match = hostname.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+    if (ipv4Match) {
+      const [, a, b] = ipv4Match.map(Number);
+      if (a === 10) return false;
+      if (a === 172 && b >= 16 && b <= 31) return false;
+      if (a === 192 && b === 168) return false;
+      if (a === 169 && b === 254) return false;
+      if (a === 127) return false;
+      if (a === 0) return false;
+    }
+
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const worker = new Worker<PdfRenderJob>(
   "pdf-render",
   async (job: Job<PdfRenderJob>) => {
@@ -118,20 +159,22 @@ const worker = new Worker<PdfRenderJob>(
 
       console.log(`[${renderId}] Done. Size: ${pdfBuffer.length} bytes`);
 
-      // 5. Deliver webhook if configured
-      if (webhookUrl) {
+      // 5. Deliver webhook if configured (with SSRF protection)
+      if (webhookUrl && isAllowedWebhookUrl(webhookUrl)) {
         try {
           await deliverWebhook(webhookUrl, renderId, "done", pdfBuffer.length);
         } catch (err) {
           console.error(`[${renderId}] Webhook delivery failed:`, err);
         }
+      } else if (webhookUrl) {
+        console.warn(`[${renderId}] Blocked webhook to disallowed URL: ${webhookUrl}`);
       }
     } finally {
       await browser.close();
     }
   },
   {
-    connection: { url: REDIS_URL },
+    connection: { url: REDIS_URL, maxRetriesPerRequest: null },
     concurrency: 2,
   },
 );
@@ -160,7 +203,7 @@ worker.on("failed", async (job, err) => {
         })
         .where(eq(pdfRenders.id, job.data.renderId));
 
-      if (job.data.webhookUrl) {
+      if (job.data.webhookUrl && isAllowedWebhookUrl(job.data.webhookUrl)) {
         await deliverWebhook(job.data.webhookUrl, job.data.renderId, "failed");
       }
     } catch (updateErr) {

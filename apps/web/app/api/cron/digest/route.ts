@@ -3,13 +3,14 @@ import { db } from "@/lib/db";
 import { workspaces, workspaceMembers, users, sql } from "@pdfkit/db";
 import { Resend } from "resend";
 import { env } from "@/lib/env";
+import { verifyCronSecret } from "@/lib/cron-auth";
+import { escapeHtml } from "@/lib/escape";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request): Promise<NextResponse> {
   try {
-    const secret = request.headers.get("x-cron-secret");
-    if (secret !== env().CRON_SECRET) {
+    if (!verifyCronSecret(request)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -35,15 +36,19 @@ export async function POST(request: Request): Promise<NextResponse> {
     let sent = 0;
     for (const row of rows) {
       try {
+        const safeName = escapeHtml(row.ownerName);
+        const safeWorkspace = escapeHtml(row.workspaceName);
+        const safePlan = escapeHtml(row.plan);
+
         await resend.emails.send({
           from: "PDFKit <noreply@pdfkit.dev>",
           to: row.ownerEmail,
           subject: `Weekly digest — ${row.workspaceName}`,
           html: `
-            <h2>Hi ${row.ownerName},</h2>
-            <p>Here's your weekly usage summary for <strong>${row.workspaceName}</strong>:</p>
+            <h2>Hi ${safeName},</h2>
+            <p>Here's your weekly usage summary for <strong>${safeWorkspace}</strong>:</p>
             <ul>
-              <li>Plan: ${row.plan}</li>
+              <li>Plan: ${safePlan}</li>
               <li>PDFs rendered this month: ${row.pdfCount} / ${row.pdfLimit}</li>
             </ul>
             <p>— PDFKit</p>
